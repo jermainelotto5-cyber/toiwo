@@ -7,6 +7,8 @@ let currentAdminSettings = null;
 let siteContent = {}; // loaded from /api/content
 
 const NIGHTLY_RATE = 180;
+let bookingWhatsAppWindow = null;
+let bookingEmailWindow = null;
 
 // ============================================
 // INITIALIZATION
@@ -94,7 +96,11 @@ function applySiteContent() {
       `).join(''); };
       renderReviews(reviews.slice(0, 3));
       if (reviewsToggle && reviews.length > 3) {
+<<<<<<< HEAD
+        reviewsToggle.style.display = 'inline-flex';
+=======
         reviewsToggle.style.display = 'block';
+>>>>>>> origin/main
         reviewsToggle.textContent = 'See More ▼';
         let expanded = false;
         reviewsToggle.onclick = () => {
@@ -494,6 +500,11 @@ async function submitBooking() {
     return;
   }
 
+  // Open both destinations during the user's button click so browsers do not
+  // block them later when the database and calendar checks finish.
+  bookingWhatsAppWindow = window.open('about:blank', '_blank');
+  bookingEmailWindow = window.open('about:blank', '_blank');
+
   try {
     // Recheck Airbnb and Booking.com before the final database availability
     // check so a newly imported reservation cannot be double-booked.
@@ -588,10 +599,12 @@ function showBookingConfirmation(booking, totalPrice, nights) {
     paymentSlot.style.display = 'block';
   }
 
-  // Open the real destinations only; never open an empty about:blank tab.
-  // The visible buttons remain available if a browser blocks pop-ups.
-  window.open(whatsappUrl, '_blank', 'noopener');
-  window.open(emailUrl, '_blank');
+  // Open both contact channels when the browser permits pop-ups. The visible
+  // buttons above remain available if the browser blocks automatic windows.
+  if (bookingWhatsAppWindow && !bookingWhatsAppWindow.closed) bookingWhatsAppWindow.location.href = whatsappUrl;
+  else window.open(whatsappUrl, '_blank', 'noopener');
+  if (bookingEmailWindow && !bookingEmailWindow.closed) bookingEmailWindow.location.href = emailUrl;
+  else window.open(emailUrl, '_blank');
 }
 
 async function checkAvailabilityFromHero() {
