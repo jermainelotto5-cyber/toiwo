@@ -1033,7 +1033,7 @@
     </div>
   </div>
 
-  <script src="./frontend/supabase-client.js?v=15"></script>
+  <script src="./frontend/supabase-client.js?v=16"></script>
   <script>
     // --- Temporary local admin sign-in fallback (remove after restoring server auth) ---
     async function signInAdmin(email, password) {
@@ -1412,26 +1412,9 @@
     textEl.value += (textEl.value ? '\n' : '') + publicUrl;
     previewGallery();
   } catch (error) {
-    console.warn('Upload to storage failed, falling back to local data URL:', error && error.message);
-    // Fallback: convert to data URL and embed directly so it appears in the gallery immediately
-    try {
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        progressEl.innerHTML = `<span style="color:var(--success);">Upload fallback: embedded locally</span>`;
-        const textEl = document.getElementById('galleryUrls');
-        textEl.value += (textEl.value ? '\n' : '') + dataUrl;
-        previewGallery();
-      };
-      reader.onerror = function(e) {
-        progressEl.innerHTML = `<span style="color:var(--error);">Failed to read file for fallback: ${e?.message || 'unknown'}</span>`;
-        console.error('FileReader error:', e);
-      };
-      reader.readAsDataURL(file);
-    } catch (fbErr) {
-      progressEl.innerHTML = `<span style="color:var(--error);">Failed to upload: ${error.message}</span>`;
-      console.error('Fallback upload failed:', fbErr);
-    }
+    // No data-URL fallback: a base64 image in the gallery never reaches the customer page reliably.
+    progressEl.innerHTML = `<span style="color:var(--error);">Failed to upload: ${error.message}</span>`;
+    console.error(error);
   }
 }
 
@@ -2001,20 +1984,7 @@
 
     async function uploadOrConvertCmsPhoto(file) {
       const compressedFile = await compressImageFile(file, 1200, 0.85);
-      try {
-        if (typeof uploadPhotoToStorage === 'function') {
-          const publicUrl = await uploadPhotoToStorage(compressedFile);
-          if (publicUrl) return publicUrl;
-        }
-      } catch (err) {
-        console.warn('Storage upload warning, using compressed data URL:', err);
-      }
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(compressedFile);
-      });
+      return uploadPhotoToStorage(compressedFile);
     }
 
     function compressImageFile(file, maxDimension = 1200, quality = 0.85) {

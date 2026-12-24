@@ -591,15 +591,11 @@ async function saveSiteContentSection(section, content) {
   }
 }
 
-// The Vercel proxy only forwards JSON, so the file is sent as base64 and
-// decoded server-side (see api/supabase-proxy.js, bodyEncoding: 'base64').
-// supabase-js cannot be used here: its upload body is FormData, which the
-// proxy turns into "{}" and the upload silently fails.
+// Uploads go through /api/upload-photo, which checks the admin login and
+// writes to the public property-photos bucket with the service key.
 async function uploadPhotoToStorage(file) {
   try {
-    const fileExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-    const filePath = `gallery/${fileName}`;
+    if (!window.adminCredentials) throw new Error('Sign in to the admin panel before uploading photos.');
 
     const base64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -608,26 +604,18 @@ async function uploadPhotoToStorage(file) {
       reader.readAsDataURL(file);
     });
 
-    const response = await fetch('/api/supabase-proxy', {
+    const response = await fetch('/api/upload-photo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        url: `${SUPABASE_URL}/storage/v1/object/property-photos/${filePath}`,
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': file.type || 'application/octet-stream',
-          'x-upsert': 'false'
-        },
-        body: base64,
-        bodyEncoding: 'base64'
+        ...window.adminCredentials,
+        contentType: file.type,
+        base64
       })
     });
-    if (!response.ok) {
-      throw new Error(`Storage upload failed (${response.status}): ${await response.text()}`);
-    }
-    return `${SUPABASE_URL}/storage/v1/object/public/property-photos/${filePath}`;
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `Upload failed (${response.status})`);
+    return result.url;
   } catch (error) {
     console.error('Error uploading photo:', error);
     throw error;
