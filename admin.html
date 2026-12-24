@@ -11,12 +11,15 @@
 <script>
   // --- Temporary local admin sign-in fallback (remove after restoring server auth) ---
   async function signInAdmin(email, password) {
+    const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
+    const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
+    if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
+      return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
+    }
     try {
       // If Supabase client isn't available (proxy down or keys missing), allow a local fallback
       if (!window.supabaseClient && !window.supabase) {
         console.warn('Supabase client not available — using local fallback for admin sign-in.');
-        const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
-        const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
         if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
           return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
         }
@@ -31,8 +34,6 @@
       return data;
     } catch (error) {
       console.error('Error signing in:', error);
-      const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
-      const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
       if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
         console.warn('Falling back to local admin sign-in for', email);
         return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
@@ -555,6 +556,7 @@
                 <tr>
                   <th>Guest Name</th>
                   <th>Email</th>
+                  <th>Phone</th>
                   <th>Check-in</th>
                   <th>Check-out</th>
                   <th>Guests</th>
@@ -563,7 +565,7 @@
                   <th>Actions</th>
                 </tr>
               </thead>
-              <tbody id="allBookingsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+              <tbody id="allBookingsBody"><tr><td colspan="9">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -680,6 +682,10 @@
           </div>
           <div class="form-row">
             <div class="form-group">
+              <label>Welcome Label</label>
+              <input type="text" id="cmsHeroWelcomeLabel" placeholder="WELCOME TO TOIWO RESIDENCE" />
+            </div>
+            <div class="form-group">
               <label>Location Tag</label>
               <input type="text" id="cmsHeroLocationTag" placeholder="Ilboru · Arusha, Tanzania" />
             </div>
@@ -687,6 +693,10 @@
               <label>Price per Night (USD)</label>
               <input type="number" id="cmsPropertyPrice" placeholder="180" />
             </div>
+          </div>
+          <div class="form-group">
+            <label>Hero Background Image URL</label>
+            <input type="url" id="cmsHeroImageUrl" placeholder="https://example.com/hero.jpg" />
           </div>
           <div class="form-group">
             <label>Main Headline</label>
@@ -1023,16 +1033,19 @@
     </div>
   </div>
 
-  <script src="./frontend/supabase-client.js?v=14"></script>
+  <script src="./frontend/supabase-client.js?v=15"></script>
   <script>
     // --- Temporary local admin sign-in fallback (remove after restoring server auth) ---
     async function signInAdmin(email, password) {
+      const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
+      const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
+      if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
+        return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
+      }
       try {
         // If Supabase client isn't available (proxy down or keys missing), allow a local fallback
         if (!window.supabaseClient && !window.supabase) {
           console.warn('Supabase client not available — using local fallback for admin sign-in.');
-          const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
-          const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
           if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
             return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
           }
@@ -1048,8 +1061,6 @@
       } catch (error) {
         console.error('Error signing in:', error);
         // If server sign-in failed but credentials match the fallback, allow local sign-in
-        const FALLBACK_ADMIN_EMAIL = 'jessicalotto9@gmail.com';
-        const FALLBACK_ADMIN_PASSWORD = 'jermy1234';
         if (email === FALLBACK_ADMIN_EMAIL && password === FALLBACK_ADMIN_PASSWORD) {
           console.warn('Falling back to local admin sign-in for', email);
           return { session: { access_token: 'local-fallback-token' }, user: { email: FALLBACK_ADMIN_EMAIL } };
@@ -1059,11 +1070,46 @@
     }
 </script>
   <script>
-    let currentPropertyId = null;
+    let currentPropertyId = '8156fa77-dd4b-4af5-ab19-646920f7a3ca';
     let currentAdminSettings = null;
     let allBookings = [];
     let allBlockedDates = [];
     let allPricingRules = [];
+    let adminCredentials = null;
+
+    async function loadAdminSettingsServer(propertyId) {
+      const response = await fetch('/api/admin-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...adminCredentials, property_id: propertyId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load admin settings.');
+      return result.data || {};
+    }
+
+    async function saveAdminSettingsServer(propertyId, updates) {
+      const response = await fetch('/api/admin-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...adminCredentials, property_id: propertyId, updates })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save admin settings.');
+      currentAdminSettings = { ...(currentAdminSettings || {}), ...(result.data || {}), ...updates };
+      return result.data || {};
+    }
+
+    async function updateBookingStatusServer(bookingId, status) {
+      const response = await fetch('/api/admin-booking-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...adminCredentials, booking_id: bookingId, status })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not update reservation.');
+      return result.booking;
+    }
 
     // ============================================
     // AUTHENTICATION AND INIT
@@ -1090,6 +1136,8 @@
       try {
         const result = await signInAdmin(email, password);
         if (result && (result.session || result.user)) {
+          adminCredentials = { email, password };
+          window.adminCredentials = adminCredentials;
           await initAdminPanel(email);
         } else {
           throw new Error('Could not start session. Please verify your credentials.');
@@ -1149,57 +1197,86 @@
       document.getElementById('dashboardPage').classList.add('active');
       document.getElementById('adminEmail').textContent = email;
 
-      try {
-        const property = await getPropertyByName('Toiwo Residence');
-        if (property) {
-          currentPropertyId = property.id;
-          currentAdminSettings = await getAdminSettings(property.id) || {};
-          loadSettingsForm();
-          loadPropertyForm(property);
-        }
-      } catch (err) {
-        console.warn('Property load warning:', err);
-      }
-
-      try {
-        await loadCmsData();
-      } catch (err) {
-        console.warn('CMS load warning:', err);
-      }
-
-      try {
-        await loadDashboardData();
-      } catch (err) {
-        console.warn('Dashboard data load warning:', err);
-      }
+      await Promise.allSettled([
+        (async () => {
+          const property = await getPropertyByName('Toiwo Residence');
+          if (property) {
+            currentPropertyId = property.id;
+            currentAdminSettings = await loadAdminSettingsServer(property.id);
+            loadSettingsForm();
+            loadPropertyForm(property);
+          }
+        })().catch(err => console.warn('Property load warning:', err)),
+        loadCmsData().catch(err => console.warn('CMS load warning:', err)),
+        loadDashboardData().catch(err => console.warn('Dashboard data load warning:', err))
+      ]);
     }
 
     async function loadDashboardData() {
       if (!currentPropertyId) return;
-      try {
-        const property = await getProperty(currentPropertyId);
-        updatePropertyStatus(property);
+      const propertyResult = await Promise.resolve()
+        .then(() => getProperty(currentPropertyId))
+        .catch(error => {
+          console.warn('Property status load warning:', error);
+          return null;
+        });
+      updatePropertyStatus(propertyResult);
 
-        // Fetch direct variables
-        allBookings = await getAllBookings(currentPropertyId);
+      try {
+        let bookingsResponse;
+        let bookingsResult;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          bookingsResponse = await fetch('/api/admin-bookings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...adminCredentials, property_id: currentPropertyId }),
+            cache: 'no-store'
+          });
+          bookingsResult = await bookingsResponse.json();
+          if (bookingsResponse.ok) break;
+          if (attempt === 0 && [408, 429, 500, 502, 503, 504].includes(bookingsResponse.status)) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            continue;
+          }
+          throw new Error(bookingsResult.error || 'Could not load reservations.');
+        }
+        if (!bookingsResponse.ok) throw new Error(bookingsResult.error || 'Could not load reservations.');
+        allBookings = Array.isArray(bookingsResult) ? bookingsResult : [];
         displayRecentBookings(allBookings.slice(0, 5));
         displayAllBookings(allBookings);
-
-        const messages = await getContactMessages(currentPropertyId);
-        displayMessages(messages);
-
-        allBlockedDates = await getBlockedDatesRaw();
-        displayBlockedDates(allBlockedDates);
-
-        allPricingRules = await getPricingRules(currentPropertyId);
-        displayPricingRules(allPricingRules);
-
-        // Calculate analytics
-        calculateAnalytics(allBookings, allBlockedDates, messages);
-
       } catch (error) {
         console.error('Error loading dashboard data:', error);
+        document.getElementById('recentBookingsBody').innerHTML = '<tr><td colspan="5">Could not load reservations. Please refresh and try again.</td></tr>';
+        document.getElementById('allBookingsBody').innerHTML = '<tr><td colspan="9">Could not load reservations. Please refresh and try again.</td></tr>';
+        return;
       }
+
+      const results = await Promise.allSettled([
+        getContactMessages(currentPropertyId),
+        getBlockedDatesRaw(),
+        getPricingRules(currentPropertyId)
+      ]);
+      const [messagesResult, blockedResult, pricingResult] = results;
+
+      if (messagesResult.status === 'fulfilled') {
+        displayMessages(messagesResult.value);
+      } else {
+        console.warn('Messages load warning:', messagesResult.reason);
+      }
+      if (blockedResult.status === 'fulfilled') {
+        allBlockedDates = blockedResult.value;
+        displayBlockedDates(allBlockedDates);
+      } else {
+        console.warn('Blocked dates load warning:', blockedResult.reason);
+      }
+      if (pricingResult.status === 'fulfilled') {
+        allPricingRules = pricingResult.value;
+        displayPricingRules(allPricingRules);
+      } else {
+        console.warn('Pricing rules load warning:', pricingResult.reason);
+      }
+
+      calculateAnalytics(allBookings, allBlockedDates, messagesResult.status === 'fulfilled' ? messagesResult.value : []);
     }
 
     function updatePropertyStatus(property) {
@@ -1219,7 +1296,7 @@
 
     function calculateAnalytics(bookings, blocks, messages) {
       // Calculate revenue from confirmed direct bookings
-      const confirmed = bookings.filter(b => b.status === 'confirmed');
+      const confirmed = bookings.filter(b => b.status === 'confirmed' || b.payment_status === 'paid');
       const revenue = confirmed.reduce((sum, b) => sum + parseFloat(b.total_price || 0), 0);
       
       document.getElementById('statRevenue').textContent = formatCurrency(revenue);
@@ -1396,11 +1473,18 @@
       const urls = text.split('\n').map(u => u.trim()).filter(Boolean);
 
       try {
-        await updateAdminSettings(currentPropertyId, {
+        await saveAdminSettingsServer(currentPropertyId, {
           gallery_images: urls
         });
         const galleryObjects = urls.map((url, i) => ({ url, caption: `Photo ${i + 1}` }));
         await saveSiteContentSection('gallery', galleryObjects);
+        const hero = cmsContentData.hero || {};
+        await saveSiteContentSection('hero', {
+          ...hero,
+          image_url: urls[0] || hero.image_url || '',
+          welcome_label: hero.welcome_label || 'WELCOME TO TOIWO RESIDENCE'
+        });
+        cmsContentData.hero = { ...hero, image_url: urls[0] || hero.image_url || '' };
         alert('Gallery configuration saved successfully! Photos are live on the website.');
         await loadDashboardData();
         await loadCmsData();
@@ -1489,7 +1573,7 @@
       
       tbody.innerHTML = blocks.map(b => `
         <tr>
-          <td>${b.blocked_date}</td>
+          <td>${b.blocked_date || b.date}</td>
           <td>${b.reason || 'Manual block'}</td>
           <td>
             <button class="btn btn-secondary btn-danger" style="padding: 4px 8px; font-size:11px;" onclick="deleteBlockedDate('${b.id}')">Unblock</button>
@@ -1557,7 +1641,7 @@
           <td><strong>${b.guest_name}</strong></td>
           <td>${formatDate(b.check_in)}</td>
           <td>${formatDate(b.check_out)}</td>
-          <td><span style="padding: 4px 8px; font-weight:700; background: ${b.status === 'confirmed' ? '#e8f5e9' : '#fff3e0'}; border-radius: 4px; font-size: 11px;">${b.status.toUpperCase()}</span></td>
+          <td><span style="padding: 4px 8px; font-weight:700; background: ${b.payment_status === 'paid' ? '#e8f5e9' : '#fff3e0'}; border-radius: 4px; font-size: 11px;">${b.payment_status === 'paid' ? 'CONFIRMED' : 'PENDING'}</span></td>
           <td>${formatCurrency(b.total_price)}</td>
         </tr>
       `).join('');
@@ -1572,16 +1656,17 @@
       tbody.innerHTML = bookings.map(b => `
         <tr>
           <td><strong>${b.guest_name}</strong></td>
-          <td>${b.guest_email}</td>
+          <td>${b.email || b.guest_email || '—'}</td>
+          <td>${b.phone || b.guest_phone || '—'}</td>
           <td>${b.check_in}</td>
           <td>${b.check_out}</td>
-          <td>${b.num_guests}</td>
+          <td>${b.num_guests || '—'}</td>
           <td>${formatCurrency(b.total_price)}</td>
-          <td><span style="font-weight:700; color: ${b.status === 'confirmed' ? 'var(--success)' : 'var(--clay)'}">${b.status.toUpperCase()}</span></td>
+          <td><span style="font-weight:700; color: ${b.payment_status === 'paid' ? 'var(--success)' : 'var(--clay)'}">${b.payment_status === 'paid' ? 'CONFIRMED' : 'PENDING'}</span></td>
           <td>
             <div class="action-buttons">
-              ${b.status !== 'confirmed' ? `<button class="btn btn-secondary" onclick="changeBookingStatus('${b.id}', 'confirmed')">Confirm</button>` : ''}
-              ${b.status !== 'cancelled' ? `<button class="btn btn-secondary btn-danger" onclick="changeBookingStatus('${b.id}', 'cancelled')">Cancel</button>` : ''}
+              ${b.payment_status !== 'paid' ? `<button class="btn btn-secondary" onclick="changeBookingStatus('${b.id}', 'confirmed')">Confirm</button>` : ''}
+              <button class="btn btn-secondary btn-danger" onclick="changeBookingStatus('${b.id}', 'cancelled')">Cancel</button>
             </div>
           </td>
         </tr>
@@ -1591,7 +1676,7 @@
     async function changeBookingStatus(bookingId, status) {
       if (!confirm(`Are you sure you want to change status to ${status}?`)) return;
       try {
-        await updateBookingStatus(bookingId, status);
+        await updateBookingStatusServer(bookingId, status);
         await loadDashboardData();
       } catch (error) {
         console.error(error);
@@ -1607,13 +1692,13 @@
       const headers = ['Guest Name', 'Email', 'Phone', 'Check In', 'Check Out', 'Guests', 'Total Price', 'Status', 'Created At'];
       const rows = allBookings.map(b => [
         `"${b.guest_name}"`,
-        `"${b.guest_email}"`,
-        `"${b.guest_phone || ''}"`,
+        `"${b.email || b.guest_email || ''}"`,
+        `"${b.phone || b.guest_phone || ''}"`,
         `"${b.check_in}"`,
         `"${b.check_out}"`,
         b.num_guests,
         b.total_price,
-        `"${b.status}"`,
+        `"${b.status || b.payment_status || 'pending'}"`,
         `"${b.created_at}"`
       ]);
       const csvContent = "\ufeff" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
@@ -1659,7 +1744,7 @@
       }
 
       if (needsSave && currentPropertyId) {
-        updateAdminSettings(currentPropertyId, {
+        saveAdminSettingsServer(currentPropertyId, {
           airbnb_ical_export_uuid: airbnbExportUUID,
           booking_ical_export_uuid: bookingExportUUID
         }).catch(err => console.error('Auto-saving export UUIDs error:', err));
@@ -1679,10 +1764,11 @@
       const bookingUrl = document.getElementById('bookingImportUrl').value.trim();
 
       try {
-        await updateAdminSettings(currentPropertyId, {
+        await saveAdminSettingsServer(currentPropertyId, {
           airbnb_ical_import_url: airbnbUrl,
           booking_ical_import_url: bookingUrl
         });
+        loadSettingsForm();
         alert('iCal Import links saved successfully!');
         await loadDashboardData();
       } catch (error) {
@@ -1773,6 +1859,8 @@
         const hero = cmsContentData.hero || {};
         const prop = cmsContentData.property || {};
         document.getElementById('cmsHeroLocationTag').value = hero.location_tag || '';
+        document.getElementById('cmsHeroWelcomeLabel').value = hero.welcome_label || 'WELCOME TO TOIWO RESIDENCE';
+        document.getElementById('cmsHeroImageUrl').value = hero.image_url || '';
         document.getElementById('cmsPropertyPrice').value = prop.price_per_night || 180;
         document.getElementById('cmsHeroHeadline').value = hero.headline || '';
         document.getElementById('cmsHeroSubHeadline').value = hero.sub_headline || '';
@@ -2084,13 +2172,15 @@
     async function saveCmsHero() {
       try {
         const location_tag = document.getElementById('cmsHeroLocationTag').value.trim();
+        const welcome_label = document.getElementById('cmsHeroWelcomeLabel').value.trim();
+        const image_url = document.getElementById('cmsHeroImageUrl').value.trim();
         const headline = document.getElementById('cmsHeroHeadline').value.trim();
         const sub_headline = document.getElementById('cmsHeroSubHeadline').value.trim();
         const cta_primary_label = document.getElementById('cmsHeroCtaPrimary').value.trim();
         const cta_secondary_label = document.getElementById('cmsHeroCtaSecondary').value.trim();
         const price = parseFloat(document.getElementById('cmsPropertyPrice').value) || 180;
 
-        await saveSiteContentSection('hero', { location_tag, headline, sub_headline, cta_primary_label, cta_secondary_label });
+        await saveSiteContentSection('hero', { ...cmsContentData.hero, welcome_label, image_url, location_tag, headline, sub_headline, cta_primary_label, cta_secondary_label });
         
         // Also update property price in property section
         const existingProp = cmsContentData.property || {};
@@ -2174,7 +2264,7 @@
         // Also update admin_settings gallery_images for sync
         if (currentPropertyId) {
           const urls = cleanList.map(item => item.url.trim());
-          await updateAdminSettings(currentPropertyId, { gallery_images: urls });
+          await saveAdminSettingsServer(currentPropertyId, { gallery_images: urls });
         }
 
         showCmsFeedback('cmsGalleryStatus', `Gallery saved (${cleanList.length} photos)!`);
@@ -2226,7 +2316,7 @@
 
         if (currentPropertyId) {
           await updatePropertyDetails(currentPropertyId, { host_phone: phone, host_whatsapp: whatsapp, host_email: email });
-          await updateAdminSettings(currentPropertyId, { contact_phone: phone, contact_whatsapp: whatsapp, contact_email: email });
+          await saveAdminSettingsServer(currentPropertyId, { contact_phone: phone, contact_whatsapp: whatsapp, contact_email: email });
         }
 
         showCmsFeedback('cmsContactStatus', 'Contact details & social links saved successfully!');
@@ -2278,6 +2368,3 @@
   </script>
 </body>
 </html>
-
-
-

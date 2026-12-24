@@ -54,7 +54,12 @@ module.exports = async (req, res) => {
     const fetchOptions = { method, headers };
 
     if (body != null && method !== 'GET' && method !== 'HEAD') {
-      fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
+      if (payload.bodyEncoding === 'base64' && typeof body === 'string') {
+        // Binary payload (e.g. image upload) sent as base64 by the browser
+        fetchOptions.body = Buffer.from(body, 'base64');
+      } else {
+        fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
+      }
       if (!Object.keys(fetchOptions.headers).some(h => h.toLowerCase() === 'content-type')) {
         fetchOptions.headers['Content-Type'] = 'application/json';
       }

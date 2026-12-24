@@ -6,6 +6,7 @@
     <title>Toiwo Residence &mdash; Private Home in Ilboru, Arusha</title>
     <meta name="description" content="A private four-bedroom residence in Ilboru, Arusha. Ideal for families, groups, and safari stopovers. Comfortable, peaceful, and ready for your stay." />
     <meta name="keywords" content="Arusha accommodation, private villa, Ilboru, Tanzania holiday rental" />
+    <link rel="canonical" href="https://toiwo-residence.vercel.app/" />
     <meta property="og:title" content="Toiwo Residence &mdash; Private Home in Ilboru, Arusha" />
     <meta property="og:description" content="A private four-bedroom residence in Ilboru, Arusha. Ideal for families, groups, and safari stopovers." />
     <meta property="og:type" content="website" />
@@ -18,6 +19,26 @@
     <link rel="icon" href="/pics/hero-new.jpg" type="image/jpeg" />
     <meta name="theme-color" content="#f6f1e7" />
     <meta name="format-detection" content="telephone=no" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "LodgingBusiness",
+        "name": "Toiwo Residence",
+        "url": "https://toiwo-residence.vercel.app/",
+        "description": "A private four-bedroom residence in Ilboru, Arusha, Tanzania.",
+        "image": "https://toiwo-residence.vercel.app/pics/hero-new.jpg",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Arusha",
+          "addressRegion": "Arusha",
+          "addressCountry": "TZ"
+        },
+        "amenityFeature": [
+          { "@type": "LocationFeatureSpecification", "name": "Wi-Fi", "value": true },
+          { "@type": "LocationFeatureSpecification", "name": "Private parking", "value": true }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap"
@@ -181,7 +202,7 @@
         content: "";
         position: absolute;
         inset: 0;
-        background-image: url("/pics/toiwo-logo.jpg");
+        background-image: var(--hero-image, url("/pics/toiwo-logo.jpg"));
         background-position: center;
         background-size: cover;
         background-repeat: no-repeat;
@@ -200,6 +221,7 @@
         pointer-events: none;
       }
       .hero-inner { position: relative; z-index: 2; width: 100%; padding-bottom: 64px; }
+      .hero-welcome { color: var(--gold); font-size: 12px; font-weight: 700; letter-spacing: 0.2em; margin-bottom: 10px; }
       .hero-tag { font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); font-weight: 700; margin-bottom: 22px; }
       .hero h1 { font-size: clamp(42px, 6.4vw, 84px); color: var(--white); max-width: 900px; margin-bottom: 20px; }
       .hero-lede { font-size: 19px; max-width: 540px; color: rgba(255, 253, 249, 0.88); margin-bottom: 34px; }
@@ -233,9 +255,9 @@
       Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.
       .gallery-note { margin-bottom: 16px; font-size: 14px; color: var(--ink-soft); }
       .gal-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-      .gal-item { border-radius: 16px; min-height: 180px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 16px; color: var(--white); cursor: pointer; transition: transform 0.2s; }
+      .gal-item { border-radius: 16px; aspect-ratio: 4 / 3; min-height: 180px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 16px; color: var(--white); cursor: pointer; transition: transform 0.2s; background: #d9d3c8; }
       .gal-item:hover { transform: scale(1.02); z-index: 2; }
-      .gal-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .gal-item img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
       .gal-item span { position: relative; z-index: 1; backdrop-filter: blur(4px); background: rgba(24, 26, 18, 0.38); padding: 6px 12px; border-radius: 8px; font-family: "Fraunces", serif; font-size: 14px; }
       .amenities { background: var(--white); }
       .amen-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -471,8 +493,6 @@
   flex-wrap: wrap;
 }
 .cal-legend-item {
-  <p class="lead" id="aboutLead">Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.</p>
-</body>ou’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.ght: 1.82; letter-spacing: 0.01em; margin-bottom: 22px; max-width: 68ch; font-weight: 500; }
   align-items: center;
   gap: 6px;
 }
@@ -484,6 +504,10 @@
 .cal-dot.available { background: var(--white); border: 1.5px solid var(--clay); }
 .cal-dot.booked { background: #adb5bd; }
 .cal-dot.selected { background: var(--clay); }
+
+#galleryGrid.gallery-pending {
+  visibility: hidden;
+}
 
 
 /* Big Airbnb Style Availability Calendar Modal */
@@ -589,6 +613,7 @@
     <main id="top">
       <section class="hero">
         <div class="wrap hero-inner">
+          <div class="hero-welcome" id="heroWelcomeLabel">WELCOME TO TOIWO RESIDENCE</div>
           <a class="hero-tag hero-location-link" id="heroLocationTagLink" href="https://www.google.com/maps/place/Toiwo+Residence+Arusha/@-3.3564889,36.6857471,17z/data=!3m1!4b1!4m6!3m5!1s0x18371d2a18f22f65:0x9803f321d525bc32!8m2!3d-3.3564943!4d36.688322!16s%2Fg%2F11t_h26f2_?entry=ttu" target="_blank" rel="noopener"><span id="heroLocationTag">Ilboru · Arusha, Tanzania</span></a>
           <h1 id="heroHeadline">A private retreat with the warmth of home.</h1>
           <p class="hero-lede" id="heroSubHeadline">A spacious four-bedroom residence in peaceful Ilboru area, offering space, privacy and the comforts of home for up to 8 guests. A professional setting for families, groups, business & safari travelers. Enjoy a quiet garden retreat just 10–15 minutes from Arusha city centre, with space to relax, work and stay connected.</p>
@@ -608,10 +633,14 @@
             <div class="book-field">
               <label>Guests</label>
               <select id="heroGuests">
-                <option>2 adults</option>
-                <option>4 adults</option>
-                <option>6 adults</option>
-                <option>8 adults</option>
+                <option value="1">1 guest</option>
+                <option value="2">2 guests</option>
+                <option value="3">3 guests</option>
+                <option value="4">4 guests</option>
+                <option value="5">5 guests</option>
+                <option value="6">6 guests</option>
+                <option value="7">7 guests</option>
+                <option value="8">8 guests</option>
               </select>
             </div>
             <button type="button" class="btn btn-primary" onclick="checkAvailabilityFromHero()">Check Availability</button>
@@ -648,7 +677,7 @@
             </div>
             <p class="sub" id="gallerySub">A curated look at the rooms, courtyard, and outdoor spaces that make every stay feel personal.</p>
           </div>
-          <div class="gal-grid" id="galleryGrid">
+          <div class="gal-grid gallery-pending" id="galleryGrid">
             <div class="gal-item"><img src="/pics/exterior-day.jpg" alt="Exterior" loading="lazy" /><span>Exterior</span></div>
             <div class="gal-item"><img src="/pics/living-room.jpg" alt="Living Room" loading="lazy" /><span>Living Room</span></div>
             <div class="gal-item"><img src="/pics/dining-room.jpg" alt="Dining Room" loading="lazy" /><span>Dining Room</span></div>
@@ -720,21 +749,25 @@
             <div class="row">
               <div class="field">
                 <label>Check-in</label>
-                <input type="date" id="bookingCheckIn" onclick="openCalendarModal()" />
+                <input type="text" id="bookingCheckIn" readonly autocomplete="off" placeholder="Select check-in" onclick="openCalendarModal()" />
               </div>
               <div class="field">
                 <label>Check-out</label>
-                <input type="date" id="bookingCheckOut" onclick="openCalendarModal()" />
+                <input type="text" id="bookingCheckOut" readonly autocomplete="off" placeholder="Select check-out" onclick="openCalendarModal()" />
               </div>
             </div>
             <div class="row">
               <div class="field">
                 <label>Guests</label>
-                <select id="bookingGuests">
-                  <option>2 adults</option>
-                  <option>4 adults</option>
-                  <option>6 adults</option>
-                  <option>8 adults</option>
+                <select id="bookingGuests" required>
+                <option value="1">1 guest</option>
+                <option value="2">2 guests</option>
+                <option value="3">3 guests</option>
+                <option value="4">4 guests</option>
+                <option value="5">5 guests</option>
+                <option value="6">6 guests</option>
+                <option value="7">7 guests</option>
+                <option value="8">8 guests</option>
                 </select>
               </div>
             </div>
@@ -752,7 +785,7 @@
                 <select id="bookingCountryCode" aria-label="Country code">
                   <option value="+255">TZ +255</option><option value="+254">KE +254</option><option value="+256">UG +256</option><option value="+27">ZA +27</option><option value="+1">US/CA +1</option><option value="+44">UK +44</option><option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+91">IN +91</option>
                 </select>
-                <input type="tel" id="bookingPhone" placeholder="Phone number" inputmode="tel" />
+                <input type="tel" id="bookingPhone" placeholder="Phone number" inputmode="tel" autocomplete="tel" />
               </div>
             </div>
             <div class="field" style="margin-bottom: 14px;">
@@ -930,13 +963,6 @@
 
 </body>
 </html>
-
-
-
-
-
-
-
 
 
 

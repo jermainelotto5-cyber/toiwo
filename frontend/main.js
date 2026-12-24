@@ -35,19 +35,24 @@ async function loadSiteContent() {
 function applySiteContent() {
   // --- HERO ---
   const hero = siteContent.hero || {};
+  setText('heroWelcomeLabel', hero.welcome_label);
   setText('heroLocationTag', hero.location_tag);
   setText('heroHeadline', hero.headline);
-  setText('heroSubHeadline', 'A spacious four-bedroom residence in peaceful Ilboru area, offering space, privacy and the comforts of home for up to 8 guests. A professional setting for families, groups, business & safari travelers. Enjoy a quiet garden retreat just 10–15 minutes from Arusha city centre, with space to relax, work and stay connected.');
+  setText('heroSubHeadline', hero.sub_headline || 'A spacious four-bedroom residence in peaceful Ilboru area, offering space, privacy and the comforts of home for up to 8 guests. A professional setting for families, groups, business & safari travelers. Enjoy a quiet garden retreat just 10–15 minutes from Arusha city centre, with space to relax, work and stay connected.');
   setText('heroCtaPrimary', hero.cta_primary_label);
   setText('heroCtaSecondary', hero.cta_secondary_label);
+  if (hero.image_url) {
+    const heroEl = document.querySelector('.hero');
+    if (heroEl) heroEl.style.setProperty('--hero-image', `url("${hero.image_url.replace(/"/g, '\\"')}")`);
+  }
 
   // --- ABOUT ---
   const about = siteContent.about || {};
   setText('aboutEyebrow', about.eyebrow);
   setText('aboutHeadline', about.headline);
   // About body uses the accessible customer-facing copy above.
-  setText('aboutLead', 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');
-  setText('aboutBody', 'Thoughtfully designed with character and warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.');
+  setText('aboutLead', about.lead || 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');
+  setText('aboutBody', about.body || 'Thoughtfully designed with character and warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.');
   setText('aboutCaption', about.photo_caption);
   if (about.photo_url) {
     const photoEl = document.getElementById('aboutPhotoEl');
@@ -80,8 +85,7 @@ function applySiteContent() {
     const grid = document.getElementById('reviewsGrid');
     const reviewsToggle = document.getElementById('reviewsToggleBtn');
     if (grid) {
-      const unwantedSeedReviews = new Set(['Jemma M.', 'Rashid K.', 'Alice L.']);
-      const reviews = siteContent.reviews.filter(r => !unwantedSeedReviews.has(String(r.author || '').trim()));
+      const reviews = siteContent.reviews;
       const renderReviews = (items) => { grid.innerHTML = items.map(r => `
         <div class="rev-card">
           <div class="stars">${'★'.repeat(r.stars || 5)}</div>
@@ -147,12 +151,17 @@ function applySiteContent() {
   if (siteContent.gallery && siteContent.gallery.length > 0) {
     renderGallery(siteContent.gallery);
   }
+  revealGallery();
+}
+
+function revealGallery() {
+  document.getElementById('galleryGrid')?.classList.remove('gallery-pending');
 }
 
 function setText(id, value) {
   if (!value) return;
   const el = document.getElementById(id);
-  if (el) el.textContent = value;
+  if (el) el.textContent = String(value).replace(/\uFFFD/g, '·');
 }
 
 function setHref(id, value) {
@@ -239,6 +248,7 @@ async function initializeApp() {
   }
 ]);
     }
+    revealGallery();
     updateContactDetails();
   } catch (error) {
     console.error('Error initializing app:', error);
@@ -327,14 +337,10 @@ function renderGallery(photos = []) {
   const galleryGrid = document.getElementById('galleryGrid');
   if (!galleryGrid) return;
 
-  let photoList = [];
-
-  if (Array.isArray(photos) && photos.length > 0) {
-    photoList = photos.map((p, i) => ({
+  let photoList = Array.isArray(photos) ? photos.map((p, i) => ({
       src: typeof p === 'string' ? p : (p.url || p.src || ''),
       label: typeof p === 'string' ? `Photo ${i + 1}` : (p.caption || p.label || `Photo ${i + 1}`)
-    })).filter(p => p.src);
-  }
+    })).filter(p => p.src) : [];
 
   const default16Photos = [
   {
@@ -435,7 +441,8 @@ function renderGallery(photos = []) {
           const galSection = document.getElementById('gallery');
           if (galSection) galSection.scrollIntoView({ behavior: 'smooth' });
         }
-      };
+        revealGallery();
+      }
     } else {
       seeAllBtn.style.display = 'none';
     }
@@ -447,7 +454,7 @@ function renderGalleryGrid(photos) {
   if (!galleryGrid) return;
   galleryGrid.innerHTML = photos.map(({ src, label }) => `
     <div class="gal-item">
-      <img src="${src}" alt="${label}" loading="lazy" />
+      <img src="${src}" alt="${label}" loading="lazy" decoding="async" />
       <span>${label}</span>
     </div>
   `).join('');
@@ -488,6 +495,11 @@ async function submitBooking() {
     alert('Please fill in all required fields.');
     return;
   }
+  const guests = Number(guestCount);
+  if (!Number.isInteger(guests) || guests < 1 || guests > 8) {
+    alert('Guest count must be between 1 and 8.');
+    return;
+  }
 
   if (new Date(checkOut) <= new Date(checkIn)) {
     alert('Check-out date must be after check-in date.');
@@ -514,18 +526,22 @@ async function submitBooking() {
       guest_phone: phone ? `${countryCode} ${phone}` : '',
       check_in: checkIn,
       check_out: checkOut,
-      num_guests: parseInt(guestCount),
+      num_guests: guests,
       special_requests: notes,
       total_price: totalPrice,
       status: 'pending',
-      payment_status: 'unpaid'
+      payment_status: 'pending'
     };
 
-    const booking = await createBooking(bookingData);     await notifyBooking(booking);
+    const booking = await createBooking(bookingData);
+    const notification = await notifyBooking(booking);
+    if (!notification.success) {
+      console.warn('Booking saved, but email notifications were not fully delivered:', notification.errors);
+    }
     showBookingConfirmation(booking, totalPrice, nights);
   } catch (error) {
     console.error('Error submitting booking:', error);
-    alert('Error creating booking. Please try again.');
+    alert(error.message || 'Error creating booking. Please try again.');
   }
 }
 
@@ -562,8 +578,7 @@ function showBookingConfirmation(booking, totalPrice, nights) {
     `Guest: ${name}`,
     `Email: ${email}`,
     `Phone/WhatsApp: ${phone ? countryCode + ' ' + phone : 'Not provided'}`,
-    `Check-in: ${checkIn}`,setText('aboutLead', 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');setText('aboutBody', 'Thoughtfully designed with character dsetText('aboutLead', 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');
-  setText('aboutBody', 'Thoughtfully designed with character and warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.'); warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.');
+    `Check-in: ${checkIn}`,
     `Check-out: ${checkOut}`,
     `Guests: ${guests}`,
     `Total: $${Number(totalPrice || 0).toFixed(2)} (${nights} night${nights === 1 ? '' : 's'})`,
@@ -577,8 +592,8 @@ function showBookingConfirmation(booking, totalPrice, nights) {
     paymentSlot.innerHTML = `
       <div class="payment-confirmation">
         <strong>Jessica says thank you and warmly welcomes you to Toiwo Residence ❤️</strong>
-        <p>Your reservation has been received with care. We look forward to hosting you and making your stay peaceful, comfortable, and memorable.</p>
-        <p>Your stay for <b>${nights} night${nights === 1 ? '' : 's'}</b> (${checkIn} to ${checkOut}) has been reserved as a pending booking. Jessica will confirm it with you.</p>
+        <p>Your reservation has been received and reserved with care. We look forward to hosting you and making your stay peaceful, comfortable, and memorable.</p>
+        <p>Your stay for <b>${nights} night${nights === 1 ? '' : 's'}</b> (${checkIn} to ${checkOut}) is <strong>RESERVED</strong>. It remains pending admin confirmation.</p>
         <p class="payment-proof">Payment is received upon arrival. No advance payment or receipt is required before your stay.</p>
         <div class="payment-actions">
           <a class="btn btn-primary" href="${whatsappUrl}" target="_blank" rel="noopener">Send booking details on WhatsApp</a>
@@ -636,10 +651,10 @@ async function checkAvailabilityFromHero() {
 
 function checkRangeAvailability(checkIn, checkOut) {
   if (!checkIn || !checkOut) return true;
-  let curr = new Date(checkIn);
-  const end = new Date(checkOut);
+  let curr = parseCalendarDate(checkIn);
+  const end = parseCalendarDate(checkOut);
   while (curr < end) {
-    const dateStr = curr.toISOString().split('T')[0];
+    const dateStr = formatLocalDate(curr);
     if (allBlockedDateStrings.includes(dateStr)) {
       return false; // Found a booked date
     }
@@ -661,10 +676,10 @@ async function calculatePriceForDates(checkIn, checkOut) {
     const rules = await getPricingRules(currentProperty.id);
     const basePrice = parseFloat(currentProperty.price_per_night || siteContent.property?.price_per_night || 180);
     let totalPrice = 0;
-    let current = new Date(checkIn);
-    const end = new Date(checkOut);
+    let current = parseCalendarDate(checkIn);
+    const end = parseCalendarDate(checkOut);
     while (current < end) {
-      const dateStr = current.toISOString().split('T')[0];
+      const dateStr = formatLocalDate(current);
       const rule = rules.find(r => dateStr >= r.start_date && dateStr <= r.end_date);
       totalPrice += rule ? parseFloat(rule.price_per_night) : basePrice;
       current.setDate(current.getDate() + 1);
@@ -803,6 +818,18 @@ let calendarCurrentYear = new Date().getFullYear();
 let selectedCheckInDate = null;
 let selectedCheckOutDate = null;
 
+function formatLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseCalendarDate(value) {
+  const [year, month, day] = String(value).split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 async function syncExternalCalendars(propertyId) {
   if (!propertyId) return false;
   try {
@@ -821,19 +848,22 @@ async function initAvailabilityCalendar({ syncExternal = true } = {}) {
   try {
     const propId = currentProperty?.id || '8156fa77-dd4b-4af5-ab19-646920f7a3ca';
     if (syncExternal) await syncExternalCalendars(propId);
-    const [dates, allBookings] = await Promise.all([
-      getBlockedDates(propId),
-      getAllBookings(propId)
-    ]);
+    const availabilityResponse = await fetch(`/api/availability?property_id=${encodeURIComponent(propId)}&t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    if (!availabilityResponse.ok) throw new Error(`Availability request returned ${availabilityResponse.status}`);
+    const availability = await availabilityResponse.json();
+    const dates = (availability.blockedDates || []).map(block => block.blocked_date || block.date).filter(Boolean);
+    const allBookings = availability.bookings || [];
     
     // Expand confirmed bookings into date strings
     const bookingDates = [];
     allBookings.forEach(b => {
-      if (b.status === 'confirmed' || b.status === 'pending') {
-        let curr = new Date(b.check_in);
-        const end = new Date(b.check_out);
+      if (!b.status || b.status === 'confirmed' || b.status === 'pending') {
+        let curr = parseCalendarDate(b.check_in);
+        const end = parseCalendarDate(b.check_out);
         while (curr < end) {
-          bookingDates.push(curr.toISOString().split('T')[0]);
+          bookingDates.push(formatLocalDate(curr));
           curr.setDate(curr.getDate() + 1);
         }
       }
@@ -864,11 +894,11 @@ function renderAvailabilityCalendar() {
     daysHtml += '<div class="cal-day empty"></div>';
   }
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatLocalDate(new Date());
 
   for (let day = 1; day <= monthDays; day++) {
     const d = new Date(calendarCurrentYear, calendarCurrentMonth, day);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = formatLocalDate(d);
     const isPast = dateStr < todayStr;
     const isBooked = allBlockedDateStrings.includes(dateStr) || isPast;
 
@@ -943,12 +973,12 @@ function handleCalendarDayClick(dateStr) {
       if (inEl) inEl.value = dateStr;
       if (noticeEl) noticeEl.textContent = 'Now click check-out date on calendar';
     } else {
-      let curr = new Date(selectedCheckInDate);
-      const end = new Date(dateStr);
+      let curr = parseCalendarDate(selectedCheckInDate);
+      const end = parseCalendarDate(dateStr);
       let hasConflict = false;
 
       while (curr < end) {
-        const checkStr = curr.toISOString().split('T')[0];
+        const checkStr = formatLocalDate(curr);
         if (allBlockedDateStrings.includes(checkStr)) {
           hasConflict = true;
           break;
@@ -976,11 +1006,12 @@ function handleCalendarDayClick(dateStr) {
 // BIG MODAL AVAILABILITY CALENDAR (AIRBNB STYLE)
 // ============================================
 
-function openCalendarModal() {
+async function openCalendarModal() {
   const modal = document.getElementById('calendarModal');
   if (modal) {
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    await initAvailabilityCalendar({ syncExternal: false });
     renderModalCalendar();
   }
 }
@@ -1044,11 +1075,11 @@ function buildSingleMonthHtml(year, month) {
     daysHtml += '<div class="cal-day empty"></div>';
   }
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatLocalDate(new Date());
 
   for (let day = 1; day <= monthDays; day++) {
     const d = new Date(year, month, day);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = formatLocalDate(d);
     const isPast = dateStr < todayStr;
     const isBooked = allBlockedDateStrings.includes(dateStr) || isPast;
 
@@ -1121,9 +1152,3 @@ function applyModalDates() {
   const bookSec = document.getElementById('booking');
   if (bookSec) bookSec.scrollIntoView({ behavior: 'smooth' });
 }
-
-const originalShowBookingConfirmation = showBookingConfirmation;
-showBookingConfirmation = async function(booking, totalPrice, nights) {
-  await notifyBooking(booking);
-  return originalShowBookingConfirmation(booking, totalPrice, nights);
-};

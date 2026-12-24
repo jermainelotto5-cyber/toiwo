@@ -31,10 +31,8 @@ module.exports = async (req, res) => {
       const propId = settings.property_id;
 
       const [bookingsResp, blocksResp] = await Promise.all([
-        // Pending website reservations must be exported too: the dates are
-        // held as soon as the guest submits the form, before payment/admin
-        // confirmation, so Airbnb and Booking.com cannot sell them meanwhile.
-        fetch(`${SUPABASE_URL}/rest/v1/bookings?property_id=eq.${propId}&status=in.(pending,confirmed)&select=*`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }),
+        // Only admin-confirmed reservations are exported to external channels.
+        fetch(`${SUPABASE_URL}/rest/v1/bookings?property_id=eq.${propId}&payment_status=eq.paid&select=*`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }),
         fetch(`${SUPABASE_URL}/rest/v1/blocked_dates?property_id=eq.${propId}&select=*`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } })
       ]);
       const bookings = bookingsResp.ok ? await bookingsResp.json() : [];
@@ -159,6 +157,7 @@ module.exports = async (req, res) => {
       // calendar, so imported dates are checked exactly like manual blocks.
       const dailyBlocks = Array.from(allBlocksMap.values()).map(b => ({
         property_id: property_id,
+        date: b.date,
         blocked_date: b.date,
         source: b.source,
         reason: b.source === 'airbnb' ? 'Airbnb booking' : 'Booking.com booking'

@@ -77,8 +77,8 @@
       <div class="card">
         <h3>Bookings Overview</h3>
         <table>
-          <thead><tr><th>Guest</th><th>Dates</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
-          <tbody id="bookingsBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+          <thead><tr><th>Guest</th><th>Email</th><th>Phone</th><th>Dates</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+          <tbody id="bookingsBody"><tr><td colspan="7">Loading...</td></tr></tbody>
         </table>
       </div>
 
@@ -179,8 +179,8 @@
 
     function renderBookings(list) {
       const body = document.getElementById('bookingsBody');
-      if (!list || list.length===0) { body.innerHTML = '<tr><td colspan="5">No bookings yet</td></tr>'; return; }
-      body.innerHTML = list.map(b => `<tr><td>${b.guest_name}</td><td>${b.check_in} → ${b.check_out}</td><td>$${(b.total_price||0).toFixed(2)}</td><td>${b.payment_status||'pending'}</td><td>${b.status||'pending'}</td></tr>`).join('');
+      if (!list || list.length===0) { body.innerHTML = '<tr><td colspan="7">No bookings yet</td></tr>'; return; }
+      body.innerHTML = list.map(b => `<tr><td>${escapeHtml(b.guest_name || 'Guest')}</td><td>${escapeHtml(b.email || b.guest_email || '—')}</td><td>${escapeHtml(b.phone || b.guest_phone || '—')}</td><td>${b.check_in || '—'} → ${b.check_out || '—'}</td><td>$${Number(b.total_price || 0).toFixed(2)}</td><td>${escapeHtml(b.payment_status || 'pending')}</td><td>${escapeHtml(b.status || 'pending')}</td></tr>`).join('');
     }
 
     async function renderBlockedDates(list) {
@@ -251,7 +251,11 @@
       }
     }
 
-    async function listBookings(propertyId) { try{ const { data } = await supabase.from('bookings').select('*').eq('property_id', propertyId).order('created_at',{ascending:false}); return data; }catch(e){return [];} }
+    async function listBookings(propertyId) {
+      const { data, error } = await supabase.from('bookings').select('*').eq('property_id', propertyId).order('created_at',{ascending:false});
+      if (error) throw error;
+      return data || [];
+    }
     async function listBlockedDates(propertyId) { try{ const { data } = await supabase.from('blocked_dates').select('*').eq('property_id', propertyId); return data; }catch(e){return [];} }
     async function removeBlockedDate(id) { try{ await supabase.from('blocked_dates').delete().eq('id', id); return true; }catch(e){throw e;} }
     async function addBlockedDate(propertyId, date, reason){ try{ await supabase.from('blocked_dates').insert([{ property_id: propertyId, blocked_date: date, reason }]); return true; }catch(e){throw e;} }

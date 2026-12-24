@@ -117,14 +117,19 @@ async function getAdminSettings(propertyId) {
 
 async function updateAdminSettings(propertyId, updates) {
   try {
-    const payload = {
-      property_id: propertyId,
-      ...updates,
-      updated_at: new Date().toISOString()
-    };
-    const { data, error } = await supabaseClient
+    const existing = await supabaseClient
       .from('admin_settings')
-      .upsert(payload, { onConflict: 'property_id' })
+      .select('id')
+      .eq('property_id', propertyId)
+      .limit(1)
+      .maybeSingle();
+    if (existing.error) throw existing.error;
+
+    const payload = { ...updates, updated_at: new Date().toISOString() };
+    const query = existing.data
+      ? supabaseClient.from('admin_settings').update(payload).eq('id', existing.data.id)
+      : supabaseClient.from('admin_settings').insert({ property_id: propertyId, ...payload });
+    const { data, error } = await query
       .select()
       .single();
     if (error) throw error;
@@ -161,7 +166,7 @@ async function checkAvailability(propertyId, checkIn, checkOut) {
       ]);
       const blocked = new Set(blockedDates || []);
       for (const booking of bookings || []) {
-        if (booking.status !== 'pending' && booking.status !== 'confirmed') continue;
+        if (booking.status && booking.status !== 'pending' && booking.status !== 'confirmed') continue;
         const start = new Date(booking.check_in);
         const end = new Date(booking.check_out);
         for (let day = new Date(start); day < end; day.setDate(day.getDate() + 1)) {
@@ -188,7 +193,7 @@ async function createBooking(bookingData) {
     });
     const result = await response.json();
     if (response.ok) return result;
-    return result;
+    throw new Error(result.error || 'Could not reserve these dates.');
   } catch (error) {
     console.error('Error creating booking:', error);
     throw error;
@@ -559,6 +564,17 @@ async function getAllSiteContent() {
 
 async function saveSiteContentSection(section, content) {
   try {
+    if (window.adminCredentials) {
+      const response = await fetch('/api/admin-content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...window.adminCredentials, section, content })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save site content.');
+      return result.data;
+    }
+
     const { data, error } = await supabaseClient
       .from('site_content')
       .upsert({
@@ -575,19 +591,43 @@ async function saveSiteContentSection(section, content) {
   }
 }
 
+// The Vercel proxy only forwards JSON, so the file is sent as base64 and
+// decoded server-side (see api/supabase-proxy.js, bodyEncoding: 'base64').
+// supabase-js cannot be used here: its upload body is FormData, which the
+// proxy turns into "{}" and the upload silently fails.
 async function uploadPhotoToStorage(file) {
   try {
-    const fileExt = file.name.split('.').pop();
+    const fileExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
     const filePath = `gallery/${fileName}`;
-    const { data, error } = await supabaseClient.storage
-      .from('property-photos')
-      .upload(filePath, file);
-    if (error) throw error;
-    const { data: { publicUrl } } = supabaseClient.storage
-      .from('property-photos')
-      .getPublicUrl(filePath);
-    return publicUrl;
+
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+
+    const response = await fetch('/api/supabase-proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: `${SUPABASE_URL}/storage/v1/object/property-photos/${filePath}`,
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-upsert': 'false'
+        },
+        body: base64,
+        bodyEncoding: 'base64'
+      })
+    });
+    if (!response.ok) {
+      throw new Error(`Storage upload failed (${response.status}): ${await response.text()}`);
+    }
+    return `${SUPABASE_URL}/storage/v1/object/public/property-photos/${filePath}`;
   } catch (error) {
     console.error('Error uploading photo:', error);
     throw error;
