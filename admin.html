@@ -1033,7 +1033,7 @@
     </div>
   </div>
 
-  <script src="./frontend/supabase-client.js?v=16"></script>
+  <script src="./frontend/supabase-client.js?v=17"></script>
   <script>
     // --- Temporary local admin sign-in fallback (remove after restoring server auth) ---
     async function signInAdmin(email, password) {
@@ -1338,8 +1338,10 @@
       event.preventDefault();
       if (!currentPropertyId) return;
 
+      // Amenities added under Website Content have no checkbox here, so carry them over.
+      const customAmenities = (cmsContentData.amenities || []).map(a => a.name).filter(name => !defaultAmenitiesList.includes(name));
       const checkedAmenities = Array.from(document.querySelectorAll('input[name="amenities"]:checked'))
-        .map(input => input.value);
+        .map(input => input.value).concat(customAmenities);
 
       const updates = {
         name: document.getElementById('propName').value,
@@ -1459,7 +1461,9 @@
         await saveAdminSettingsServer(currentPropertyId, {
           gallery_images: urls
         });
-        const galleryObjects = urls.map((url, i) => ({ url, caption: `Photo ${i + 1}` }));
+        // Keep the names already given to these photos.
+        const names = new Map((cmsContentData.gallery || []).concat(cmsGalleryList).map(item => [item.url, item.caption]));
+        const galleryObjects = urls.map((url, i) => ({ url, caption: names.get(url) || `Photo ${i + 1}` }));
         await saveSiteContentSection('gallery', galleryObjects);
         const hero = cmsContentData.hero || {};
         await saveSiteContentSection('hero', {
@@ -1951,7 +1955,13 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         showCmsFeedback('cmsGalleryStatus', 'Reading file from device...');
-        const url = await uploadOrConvertCmsPhoto(file);
+        let url;
+        try {
+          url = await uploadOrConvertCmsPhoto(file);
+        } catch (err) {
+          showCmsFeedback('cmsGalleryStatus', 'Upload failed: ' + err.message, false);
+          return;
+        }
         if (url) {
           updateCmsGalleryItem(idx, 'url', url);
           if (!cmsGalleryList[idx].caption || cmsGalleryList[idx].caption === 'Photo') {
@@ -1969,16 +1979,19 @@
       if (files.length === 0) return;
       showCmsFeedback('cmsGalleryStatus', `Uploading ${files.length} photo(s)...`);
 
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        const url = await uploadOrConvertCmsPhoto(f);
-        if (url) {
+      const failed = [];
+      for (const f of files) {
+        try {
+          const url = await uploadOrConvertCmsPhoto(f);
           const caption = f.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, ' ');
           addCmsGalleryItem(url, caption);
+        } catch (err) {
+          failed.push(`${f.name}: ${err.message}`);
         }
       }
       renderCmsGallery();
-      showCmsFeedback('cmsGalleryStatus', `Added ${files.length} photo(s)! Click Save Gallery to publish to website.`);
+      if (failed.length) showCmsFeedback('cmsGalleryStatus', `Upload failed for ${failed.join('; ')}`, false);
+      else showCmsFeedback('cmsGalleryStatus', `Added ${files.length} photo(s)! Click Save Gallery to publish to website.`);
       event.target.value = '';
     }
 
@@ -2235,6 +2248,9 @@
         if (currentPropertyId) {
           const urls = cleanList.map(item => item.url.trim());
           await saveAdminSettingsServer(currentPropertyId, { gallery_images: urls });
+          // Keep the URL list form in step, so saving it later cannot bring back an old gallery.
+          document.getElementById('galleryUrls').value = urls.join('\n');
+          previewGallery();
         }
 
         showCmsFeedback('cmsGalleryStatus', `Gallery saved (${cleanList.length} photos)!`);

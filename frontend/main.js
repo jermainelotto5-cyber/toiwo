@@ -38,9 +38,9 @@ function applySiteContent() {
   setText('heroWelcomeLabel', hero.welcome_label);
   setText('heroLocationTag', hero.location_tag);
   setText('heroHeadline', hero.headline);
-  setText('heroSubHeadline', hero.sub_headline || 'A spacious four-bedroom residence in peaceful Ilboru area, offering space, privacy and the comforts of home for up to 8 guests. A professional setting for families, groups, business & safari travelers. Enjoy a quiet garden retreat just 10–15 minutes from Arusha city centre, with space to relax, work and stay connected.');
-  setText('heroCtaPrimary', hero.cta_primary_label);
-  setText('heroCtaSecondary', hero.cta_secondary_label);
+  setText('heroSubHeadline', hero.sub_headline ?? 'A spacious four-bedroom residence in peaceful Ilboru area, offering space, privacy and the comforts of home for up to 8 guests. A professional setting for families, groups, business & safari travelers. Enjoy a quiet garden retreat just 10–15 minutes from Arusha city centre, with space to relax, work and stay connected.');
+  setText('heroCtaPrimary', hero.cta_primary_label || null);
+  setText('heroCtaSecondary', hero.cta_secondary_label || null);
   if (hero.image_url) {
     const heroEl = document.querySelector('.hero');
     if (heroEl) heroEl.style.setProperty('--hero-image', `url("${hero.image_url.replace(/"/g, '\\"')}")`);
@@ -51,8 +51,8 @@ function applySiteContent() {
   setText('aboutEyebrow', about.eyebrow);
   setText('aboutHeadline', about.headline);
   // About body uses the accessible customer-facing copy above.
-  setText('aboutLead', about.lead || 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');
-  setText('aboutBody', about.body || 'Thoughtfully designed with character and warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.');
+  setText('aboutLead', about.lead ?? 'Set behind a gated garden in the residential quiet of Ilboru, a thoughtfully designed four-bedroom residence offering a peaceful and private stay in Arusha. Whether you’re here for business, a family holiday, a group getaway, or a safari adventure, Toiwo Residence gives you the space and comfort to settle in and make yourself at home.');
+  setText('aboutBody', about.body ?? 'Thoughtfully designed with character and warmth, Toiwo Residence combines elegant arched doorways, natural wood details, and comfortable living spaces to create a welcoming home-away-from-home. Enjoy a spacious garden, outdoor fire pit, private gated and fully fenced grounds, and a calm environment where you can relax after a day of meetings, sightseeing, or safari. With space for up to 8 guests and night security on-site, it’s an ideal base for both short visits and extended stays.');
   setText('aboutCaption', about.photo_caption);
   if (about.photo_url) {
     const photoEl = document.getElementById('aboutPhotoEl');
@@ -135,6 +135,7 @@ function applySiteContent() {
   // --- FOOTER ---
   const footer = siteContent.footer || {};
   setText('footerTagline', footer.tagline);
+  if (footer.copyright) setText('footerCopyright', /^(©|\(c\))/i.test(footer.copyright) ? footer.copyright : `© ${footer.copyright}`);
 
   // --- PROPERTY DETAILS ---
   const prop = siteContent.property || {};
@@ -158,8 +159,9 @@ function revealGallery() {
   document.getElementById('galleryGrid')?.classList.remove('gallery-pending');
 }
 
+// Text cleared in the admin ('') is cleared here too; only never-saved fields keep the built-in text.
 function setText(id, value) {
-  if (!value) return;
+  if (value === undefined || value === null) return;
   const el = document.getElementById(id);
   if (el) el.textContent = String(value).replace(/\uFFFD/g, '·');
 }
@@ -408,12 +410,8 @@ function renderGallery(photos = []) {
     "label": "Laundry"
   }
 ];
-  if (photoList.length < 5) {
-    const existingSrcs = new Set(photoList.map(p => p.src));
-    default16Photos.forEach(dp => {
-      if (!existingSrcs.has(dp.src)) photoList.push(dp);
-    });
-  }
+  // Built-in photos are only for an empty gallery, so photos removed in the admin stay removed.
+  if (photoList.length === 0) photoList = default16Photos;
 
   if (photoList.length === 0) {
     galleryGrid.innerHTML = '<p style="color:var(--ink-soft); padding: 20px;">No gallery photos yet. Add some in the Admin panel.</p>';

@@ -1,6 +1,9 @@
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://kzpdoxmooddkujtntvlf.supabase.co';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
+// Columns of `properties` the admin page may change.
+const PROPERTY_FIELDS = ['name', 'location', 'description', 'price_per_night', 'max_guests', 'bedrooms', 'beds', 'bathrooms', 'amenities', 'host_phone', 'host_whatsapp', 'host_email'];
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!SERVICE_KEY) return res.status(500).json({ error: 'Admin settings service is not configured.' });
@@ -24,6 +27,22 @@ module.exports = async (req, res) => {
     }
 
     const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` };
+
+    if (body.property_updates && typeof body.property_updates === 'object') {
+      const changes = Object.fromEntries(Object.entries(body.property_updates).filter(([key]) => PROPERTY_FIELDS.includes(key)));
+      if (!Object.keys(changes).length) return res.status(400).json({ error: 'No property details to save.' });
+      const propertyResponse = await fetch(`${SUPABASE_URL}/rest/v1/properties?id=eq.${propertyId}`, {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ ...changes, updated_at: new Date().toISOString() })
+      });
+      const propertyText = await propertyResponse.text();
+      if (!propertyResponse.ok) return res.status(502).json({ error: 'Could not save property details.', details: propertyText });
+      const savedProperty = JSON.parse(propertyText)[0];
+      if (!savedProperty) return res.status(404).json({ error: 'Property not found.' });
+      return res.status(200).json({ data: savedProperty });
+    }
+
     const existingResponse = await fetch(
       `${SUPABASE_URL}/rest/v1/admin_settings?property_id=eq.${propertyId}&select=*&limit=1`,
       { headers }

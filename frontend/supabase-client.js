@@ -527,6 +527,20 @@ async function removePricingRule(ruleId) {
 
 async function updatePropertyDetails(propertyId, updates) {
   try {
+    // The admin login is checked by our server, so the save has to go through it too.
+    if (window.adminCredentials) {
+      const response = await fetch('/api/admin-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...window.adminCredentials, property_id: propertyId, property_updates: updates })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save property details.');
+      // Refresh the Property Details tab so a later save there cannot write back old values.
+      if (typeof loadPropertyForm === 'function') loadPropertyForm(result.data);
+      return result.data;
+    }
+
     const { data, error } = await supabaseClient
       .from('properties')
       .update(updates)
@@ -572,6 +586,8 @@ async function saveSiteContentSection(section, content) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save site content.');
+      // Remember what was saved so another section's save cannot write back old values.
+      if (typeof cmsContentData !== 'undefined' && cmsContentData) cmsContentData[section] = content;
       return result.data;
     }
 
